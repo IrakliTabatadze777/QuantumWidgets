@@ -1,0 +1,69 @@
+
+services:
+  api_srv:
+    container_name: api_srv
+    build: .
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      - POSTGRES_URL=postgresql+psycopg2://quantum_user:quantum_password@postgres_srv:5432/quantum_db
+      - REDIS_URL=redis://redis_srv:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres_srv
+      - redis_srv
+    networks:
+      - microservice-network
+
+  worker_srv:
+    container_name: worker_srv
+    build: .
+    command: celery -A app.celery_app.celery worker --loglevel=info
+    environment:
+      - POSTGRES_URL=postgresql+psycopg2://quantum_user:quantum_password@postgres_srv:5432/quantum_db
+      - REDIS_URL=redis://redis_srv:6379/0
+    depends_on:
+      - postgres_srv
+      - redis_srv
+    networks:
+      - microservice-network
+
+  redis_srv:
+    container_name: redis_srv
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - microservice-network
+
+  postgres_srv:
+    container_name: postgres_srv
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      - POSTGRES_USER=quantum_user
+      - POSTGRES_PASSWORD=quantum_password
+      - POSTGRES_DB=quantum_db
+      - POSTGRES_HOST=localhost
+      - POSTGRES_PORT=5432
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/data/postgres
+    networks:
+      - microservice-network
+
+
+networks:
+  microservice-network:
+    driver: bridge
+
+
+volumes:
+  pg_data:
+    driver: local
+  redis_data:
+    driver: local
+
